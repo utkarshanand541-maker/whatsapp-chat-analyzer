@@ -3,7 +3,6 @@ from wordcloud import WordCloud
 import pandas as pd
 from collections import Counter
 import emoji
-import seaborn as sns
 
 extract = URLExtract()
 
@@ -80,16 +79,22 @@ def most_common_words(selected_user,df):
     most_common_df = pd.DataFrame(Counter(words).most_common(20))
     return most_common_df
 
+def emoji_helper(selected_user, df):
 
-def emoji_helper(selected_user,df):
     if selected_user != 'Overall':
         df = df[df['user'] == selected_user]
 
     emojis = []
-    for message in df['message']:
-        emojis.extend([c for c in message if c in emoji.EMOJI_DATA])
 
-    emoji_df = pd.DataFrame(Counter(emojis).most_common(len(Counter(emojis))))
+    for message in df['message']:
+        for char in message:
+            if char in emoji.EMOJI_DATA:
+                emojis.append(char)
+
+    emoji_df = pd.DataFrame(
+        Counter(emojis).most_common(),
+        columns=['Emoji', 'Count']
+    )
 
     return emoji_df
 

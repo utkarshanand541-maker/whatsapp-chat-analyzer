@@ -1,48 +1,55 @@
 import re
 import pandas as pd
 
+
 def preprocess(data):
-    pattern = r'\d{1,2}/\d{1,2}/\d{2,4},\s\d{1,2}:\d{2}\s(?:am|pm)\s-\s'
+    # Regex for WhatsApp 12-hour AM/PM format
+    pattern = r'(\d{1,2}/\d{1,2}/\d{2,4},\s\d{1,2}:\d{2}\s(?:am|pm|AM|PM)\s-\s)'
 
+    # Split messages and extract dates
     messages = re.split(pattern, data)[1:]
-    dates = re.findall(pattern, data)
+    dates = messages[0::2]
+    messages = messages[1::2]
 
-    df = pd.DataFrame({'user_message': messages, 'message_date': dates})
-    # convert message_date type
-    # Convert am/pm to AM/PM (required by %p on some systems)
-    df['message_date'] = df['message_date'].str.replace(
-        r'\b(am|pm)\b',
-        lambda x: x.group().upper(),
-        regex=True
-    )
+    # Create DataFrame
+    df = pd.DataFrame({
+        'message_date': dates,
+        'user_message': messages
+    })
+
+    # Remove trailing " - "
+    df['message_date'] = df['message_date'].str.replace(" - ", "", regex=False)
 
     # Convert to datetime
     df['message_date'] = pd.to_datetime(
         df['message_date'],
-        format='%d/%m/%y, %I:%M %p - '
+        dayfirst=True
     )
 
     df.rename(columns={'message_date': 'date'}, inplace=True)
 
     users = []
-    messages = []
+    msgs = []
+
+    # Separate users and messages
     for message in df['user_message']:
-        entry = re.split('([\w\W]+?):\s', message)
-        if entry[1:]:  # user name
+        entry = re.split(r'([\w\W]+?):\s', message, maxsplit=1)
+
+        if len(entry) > 2:
             users.append(entry[1])
-            messages.append(" ".join(entry[2:]))
+            msgs.append(entry[2])
         else:
             users.append('group_notification')
-            messages.append(entry[0])
+            msgs.append(entry[0])
 
     df['user'] = users
-    df['message'] = messages
-    df.drop(columns=['user_message'], inplace=True)
-    df['only_date'] = df['date'].dt.date
+    df['message'] = msgs
 
+    df.drop(columns=['user_message'], inplace=True)
+
+    # Date features
     df['only_date'] = df['date'].dt.date
     df['year'] = df['date'].dt.year
-    df['month-num'] = df['date'].dt.month
     df['month_num'] = df['date'].dt.month
     df['month'] = df['date'].dt.month_name()
     df['day'] = df['date'].dt.day
@@ -50,15 +57,16 @@ def preprocess(data):
     df['hour'] = df['date'].dt.hour
     df['minute'] = df['date'].dt.minute
 
+    # Period column
     period = []
 
-    for hour in df[['day_name', 'hour']]['hour']:
+    for hour in df['hour']:
         if hour == 23:
-            period.append(str(hour) + "-" + str('00'))
+            period.append("23-00")
         elif hour == 0:
-            period.append(str('00') + "-" + str(hour + 1))
+            period.append("00-01")
         else:
-            period.append(str(hour) + "-" + str(hour + 1))
+            period.append(f"{hour:02d}-{hour + 1:02d}")
 
     df['period'] = period
 
