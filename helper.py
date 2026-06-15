@@ -1,8 +1,11 @@
+import os
 from urlextract import URLExtract
 from wordcloud import WordCloud
 import pandas as pd
 from collections import Counter
 import emoji
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 extract = URLExtract()
 
@@ -37,8 +40,8 @@ def most_busy_users(df):
 
 def create_wordcloud(selected_user,df):
 
-    f = open('stop_hinglish.txt', 'r')
-    stop_words = f.read()
+    with open(os.path.join(_SCRIPT_DIR, 'stop_hinglish.txt'), 'r') as f:
+        stop_words = f.read()
 
     if selected_user != 'Overall':
         df = df[df['user'] == selected_user]
@@ -60,8 +63,8 @@ def create_wordcloud(selected_user,df):
 
 def most_common_words(selected_user,df):
 
-    f = open('stop_hinglish.txt','r')
-    stop_words = f.read()
+    with open(os.path.join(_SCRIPT_DIR, 'stop_hinglish.txt'), 'r') as f:
+        stop_words = f.read()
 
     if selected_user != 'Overall':
         df = df[df['user'] == selected_user]
@@ -88,7 +91,7 @@ def emoji_helper(selected_user, df):
 
     for message in df['message']:
         for char in message:
-            if char in emoji.EMOJI_DATA:
+            if emoji.is_emoji(char):
                 emojis.append(char)
 
     emoji_df = pd.DataFrame(
